@@ -25,7 +25,7 @@ record SynchronisationState(
         Set<String> missingOnClient = ModEntriesUtil.compare(installedOnServer.stream().filter(c -> c.requirement().isRequiredOnClient()), installedOnClient);
 
         installedOnServer.stream().forEach(entry -> {
-            ModProvisionCallback.EVENT.invoker().onModProvisioned(entry, !missingOnClient.contains(entry.modId()));
+            ModProvisionCallback.EVENT.invoker().onModProvisioned(entry, !missingOnClient.contains(entry.modId()) && !missingOnServer.contains(entry.modId()));
         });
 
         if (!missingOnServer.isEmpty() || !missingOnClient.isEmpty()) {

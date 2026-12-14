@@ -20,7 +20,7 @@ import net.minecraft.server.network.ConfigurationTask;
 public class FabworkServer implements ModInitializer {
     public static final Logger LOGGER = LogManager.getLogger("Fabwork::SERVER");
     public static final ConfigurationTask.Type MOD_LIST_SYNC_TASK = new ConfigurationTask.Type(ConsentMessage.ID.id().toString());
-    public static final int PROTOCOL_VERSION = 1;
+    public static final int PROTOCOL_VERSION = 2;
 
     public static final Fabwork FABWORK = FabworkImpl.INSTANCE;
 
@@ -67,10 +67,19 @@ public class FabworkServer implements ModInitializer {
 
             ServerConfigurationNetworking.registerGlobalReceiver(ConsentMessage.ID, (payload, context) -> {
                 LoaderUtil.invokeUntrusted(() -> {
-                    SynchronisationState state = new SynchronisationState(payload.entries().stream(), emptyState.installedOnServer().stream());
-                    Connection connection = ClientConnectionAccessor.get(context.packetListener());
-                    LOGGER.info("Got mod list from {}[{}]: {}", context.packetListener().getOwner().name(), connection.getLoggableAddress(true), ModEntriesUtil.stringify(state.installedOnClient()));
-                    state.verify(LOGGER, true).ifPresentOrElse(context.packetListener()::disconnect, () -> context.packetListener().completeTask(MOD_LIST_SYNC_TASK));
+                    payload.entries().ifLeft(clientEntriesHash -> {
+                        ServerSynchronisationState state = new ServerSynchronisationState(clientEntriesHash, emptyState.installedOnServer().stream());
+                        Connection connection = ClientConnectionAccessor.get(context.packetListener());
+                        LOGGER.info("Got mod hash from {}[{}]: {}", context.packetListener().getOwner().name(), connection.getLoggableAddress(true), clientEntriesHash);
+                        state.verify(LOGGER).ifPresentOrElse(context.packetListener()::disconnect, () -> context.packetListener().completeTask(MOD_LIST_SYNC_TASK));
+                    }).ifRight(entries -> {
+                        SynchronisationState state = new SynchronisationState(entries.stream(), emptyState.installedOnServer().stream());
+                        Connection connection = ClientConnectionAccessor.get(context.packetListener());
+                        LOGGER.info("Got mod list from {}[{}]: {}", context.packetListener().getOwner().name(), connection.getLoggableAddress(true), ModEntriesUtil.stringify(state.installedOnClient()));
+                        state.verify(LOGGER, true).ifPresentOrElse(context.packetListener()::disconnect, () -> context.packetListener().completeTask(MOD_LIST_SYNC_TASK));
+                    });
+
+
                 }, "Received synchronize response from client");
             });
         }

@@ -53,6 +53,10 @@ public enum RequirementType {
         return this == BOTH || this == CLIENT;
     }
 
+    public boolean isRequiredOnBoth() {
+        return this == BOTH;
+    }
+
     public boolean supercedes(RequirementType requirement) {
         return ordinal() > requirement.ordinal();
     }

@@ -9,7 +9,7 @@ import com.sollace.fabwork.api.ModEntry;
 
 public interface ModEntriesUtil {
 
-    static Set<String> compare(Stream<ModEntryImpl> provided, List<ModEntryImpl> required) {
+    static Set<String> compare(Stream<? extends ModEntry> provided, List<? extends ModEntry> required) {
         return provided
                 .map(ModEntry::modId)
                 .filter(id -> required.stream().filter(cc -> cc.modId().equalsIgnoreCase(id)).findAny().isEmpty())
@@ -17,11 +17,11 @@ public interface ModEntriesUtil {
                 .collect(Collectors.toSet());
     }
 
-    static Set<String> ids(List<ModEntryImpl> entries) {
+    static Set<String> ids(List<ModEntry> entries) {
         return entries.stream().map(ModEntry::modId).distinct().collect(Collectors.toSet());
     }
 
-    static String stringify(List<ModEntryImpl> entries) {
+    static String stringify(List<? extends ModEntry> entries) {
         String[] values = entries.stream().map(ModEntry::modId).toArray(String[]::new);
         return " [" + String.join(", ", values) + "] (" + values.length + ")";
     }

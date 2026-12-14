@@ -1,13 +1,13 @@
 package com.sollace.fabwork.impl;
 
 import com.sollace.fabwork.api.client.ModProvisionCallback;
-import java.util.Set;
-import java.util.stream.Collectors;
+
 import java.util.stream.Stream;
 
 import org.apache.logging.log4j.LogManager;
 import org.apache.logging.log4j.Logger;
 
+import com.google.common.collect.Streams;
 import com.sollace.fabwork.api.client.FabworkClient;
 
 import net.fabricmc.api.ClientModInitializer;
@@ -39,12 +39,17 @@ public class FabworkClientImpl implements ClientModInitializer {
             });
             ClientConfigurationNetworking.registerGlobalReceiver(ConsentMessage.ID, (payload, context) -> {
                 LoaderUtil.invokeUntrusted(() -> {
-                    STATE = new SynchronisationState(FabworkImpl.INSTANCE.getInstalledMods(), payload.entries().stream());
+                    final FabworkConfig config = FabworkConfig.INSTANCE.get();
+
+                    STATE = new SynchronisationState(Streams.concat(FabworkImpl.INSTANCE.getInstalledMods(), config.getCustomRequiredMods()), payload.entries().right().orElseThrow().stream());
                     LOGGER.info("Got mod list from server: {}", ModEntriesUtil.stringify(STATE.installedOnServer()));
-                    Set<String> serverModIds = STATE.installedOnServer().stream().map(ModEntryImpl::modId).distinct().collect(Collectors.toSet());
-                    context.responseSender().sendPacket(new ConsentMessage(
-                            FabworkImpl.INSTANCE.getInstalledMods().filter(entry -> entry.requiredOnEither() || serverModIds.contains(entry.modId())).toList()
-                    ));
+                    STATE.verify(LOGGER, true).ifPresentOrElse(disconnectReason -> {
+                        context.packetListener().onDisconnect(new DisconnectionDetails(disconnectReason));
+                    }, () -> {
+                        context.responseSender().sendPacket(new ConsentMessage(
+                                ServerSynchronisationState.computeModsHash(STATE.installedOnClient().stream().filter(entry -> entry.requirement().isRequiredOnClient()))
+                        ));
+                    });
                 }, "Responding to server sync packet");
             });
 
